@@ -1,0 +1,13 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Clean minimalist bell with capsule clapper -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,24c-2.2,0 -4,1.8 -4,4v1.7C39.9,31.6 33,40.4 33,51v14l-5,5v3h52v-3l-5,-5V51c0,-10.6 -6.9,-19.4 -17,-21.3V28c0,-2.2 -1.8,-4 -4,-4zM47,76c0,3.9 3.1,7 7,7s7,-3.1 7,-7H47z" />
+    <path
+        android:fillColor="#99F6E4"
+        android:pathData="M48,50a6,6 0 1,0 12,0a6,6 0 1,0 -12,0z" />
+</vector>
