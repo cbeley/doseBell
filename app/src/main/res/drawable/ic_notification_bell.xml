@@ -4,7 +4,11 @@
     android:viewportWidth="24"
     android:viewportHeight="24"
     android:tint="#FFFFFF">
+    <!-- Minimalist bell with tilted pill clapper matching the DoseBell logo -->
     <path
         android:fillColor="@android:color/white"
-        android:pathData="M12,22c1.1,0 2,-0.9 2,-2h-4c0,1.1 0.9,2 2,2zM18,16v-5c0,-3.07 -1.63,-5.64 -4.5,-6.32V4c0,-0.83 -0.67,-1.5 -1.5,-1.5S10.5,3.17 10.5,4v0.68C7.64,5.36 6,7.92 6,11v5l-2,2v1h16v-1l-2,-2z" />
+        android:pathData="M12,2.5c-1.1,0 -2,0.9 -2,2v0.55C6.95,5.9 5,8.7 5,12v3.6l-1.5,1.6c-0.3,0.3 -0.1,0.8 0.35,0.8h16.3c0.45,0 0.65,-0.5 0.35,-0.8L19,15.6V12c0,-3.3 -1.95,-6.1 -5,-6.95V4.5c0,-1.1 -0.9,-2 -2,-2zM12,4c0.35,0 0.65,0.28 0.65,0.65v0.1c-0.21,-0.03 -0.43,-0.05 -0.65,-0.05s-0.44,0.02 -0.65,0.05v-0.1C11.35,4.28 11.65,4 12,4z" />
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M13.6,18.9l-1.9,2.2c-0.55,0.63 -1.5,0.7 -2.13,0.15s-0.7,-1.5 -0.15,-2.13l0.3,-0.35h3.88v0.13z" />
 </vector>

@@ -136,6 +136,7 @@ class MainActivity : ComponentActivity() {
                         settings = settings,
                         onConfirmationModeChange = vm::setConfirmationMode,
                         onAntiSwipeChange = vm::setAntiSwipeRePin,
+                        onWatchBridgingChange = vm::setWatchBridgingEnabled,
                         onNagIntervalChange = vm::setNagIntervalMinutes,
                         onSnoozeMinutesChange = vm::setSnoozeMinutes,
                         onAutocompleteChange = vm::setAutocompleteEnabled,

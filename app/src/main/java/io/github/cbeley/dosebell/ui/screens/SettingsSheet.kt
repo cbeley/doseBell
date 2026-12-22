@@ -40,6 +40,7 @@ fun SettingsSheet(
     settings: DoseBellSettings,
     onConfirmationModeChange: (ConfirmationMode) -> Unit,
     onAntiSwipeChange: (Boolean) -> Unit,
+    onWatchBridgingChange: (Boolean) -> Unit,
     onNagIntervalChange: (Int) -> Unit,
     onSnoozeMinutesChange: (Int) -> Unit,
     onAutocompleteChange: (Boolean) -> Unit,
@@ -91,10 +92,18 @@ fun SettingsSheet(
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
 
+            // Wear OS / Pixel Watch bridging
+            SettingToggleRow(
+                title = "Smartwatch alerts (Pixel Watch / Wear OS)",
+                description = "Bridges reminders to your paired watch with native wrist Taken and Snooze buttons. Turn off for phone-only ongoing lock.",
+                checked = settings.watchBridgingEnabled,
+                onCheckedChange = onWatchBridgingChange
+            )
+
             // Anti-swipe re-pinning
             SettingToggleRow(
                 title = "Anti-swipe re-pinning",
-                description = "If you accidentally swipe away a notification while unlocked on Android 14+, DoseBell silently re-pins it until you tap Taken or Snooze.",
+                description = "If you accidentally swipe away a notification before confirming, DoseBell silently re-pins it on your phone until you tap Taken or Snooze.",
                 checked = settings.antiSwipeRePin,
                 onCheckedChange = onAntiSwipeChange
             )

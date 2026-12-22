@@ -25,8 +25,14 @@ enum class ConfirmationMode {
 
 data class DoseBellSettings(
     val confirmationMode: ConfirmationMode = ConfirmationMode.FAST,
-    /** Re-pins the ongoing notification if swiped away while unlocked on Android 14+. */
+    /** Re-pins the notification if swiped away while unlocked on Android 14+. */
     val antiSwipeRePin: Boolean = true,
+    /**
+     * Enables Wear OS / Pixel Watch notification bridging (keeps alerts non-ongoing so Wear OS
+     * delivers them to the watch with native Taken & Snooze wrist buttons, while anti-swipe
+     * re-pinning still protects the phone).
+     */
+    val watchBridgingEnabled: Boolean = true,
     /** 0 = off; otherwise periodic reminder re-alert interval in minutes (e.g. 10, 15, 30). */
     val nagIntervalMinutes: Int = 15,
     /** Default snooze duration in minutes. */
@@ -40,6 +46,7 @@ class SettingsRepository(private val context: Context) {
     private object Keys {
         val CONFIRMATION_MODE = stringPreferencesKey("confirmation_mode")
         val ANTI_SWIPE_REPIN = booleanPreferencesKey("anti_swipe_repin")
+        val WATCH_BRIDGING_ENABLED = booleanPreferencesKey("watch_bridging_enabled")
         val NAG_INTERVAL_MINUTES = intPreferencesKey("nag_interval_minutes")
         val SNOOZE_MINUTES = intPreferencesKey("snooze_minutes")
         val AUTOCOMPLETE_ENABLED = booleanPreferencesKey("autocomplete_enabled")
@@ -52,6 +59,7 @@ class SettingsRepository(private val context: Context) {
         DoseBellSettings(
             confirmationMode = mode,
             antiSwipeRePin = prefs[Keys.ANTI_SWIPE_REPIN] ?: true,
+            watchBridgingEnabled = prefs[Keys.WATCH_BRIDGING_ENABLED] ?: true,
             nagIntervalMinutes = prefs[Keys.NAG_INTERVAL_MINUTES] ?: 15,
             snoozeMinutes = prefs[Keys.SNOOZE_MINUTES] ?: 15,
             autocompleteEnabled = prefs[Keys.AUTOCOMPLETE_ENABLED] ?: true
@@ -66,6 +74,10 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setAntiSwipeRePin(enabled: Boolean) {
         context.settingsDataStore.edit { it[Keys.ANTI_SWIPE_REPIN] = enabled }
+    }
+
+    suspend fun setWatchBridgingEnabled(enabled: Boolean) {
+        context.settingsDataStore.edit { it[Keys.WATCH_BRIDGING_ENABLED] = enabled }
     }
 
     suspend fun setNagIntervalMinutes(minutes: Int) {

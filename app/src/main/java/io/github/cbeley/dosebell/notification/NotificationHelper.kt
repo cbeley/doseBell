@@ -30,6 +30,7 @@ class NotificationHelper(private val context: Context) {
         const val CHANNEL_SILENT_REPIN = "dosebell_silent_repin_v1"
         const val CHANNEL_UNDO = "dosebell_undo_v1"
 
+        private const val BRAND_TEAL = 0xFF0F766E.toInt()
         private const val DUE_ID_BASE = 10_000
         private const val UNDO_ID_BASE = 20_000
     }
@@ -50,7 +51,7 @@ class NotificationHelper(private val context: Context) {
             "Prescription Reminders",
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
-            description = "Persistent alerts when a scheduled prescription is due."
+            description = "Alerts on your phone and paired Wear OS watch when a prescription is due."
             enableVibration(true)
             vibrationPattern = longArrayOf(0, 250, 150, 250)
             setSound(defaultSound, audioAttrs)
@@ -63,7 +64,7 @@ class NotificationHelper(private val context: Context) {
             "Pinned Reminder Recovery",
             NotificationManager.IMPORTANCE_DEFAULT
         ).apply {
-            description = "Silently re-pins a reminder if it is accidentally swiped away before confirming."
+            description = "Silently re-pins a reminder on your phone if it is accidentally swiped away before confirming."
             setSound(null, null)
             enableVibration(false)
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
@@ -96,7 +97,8 @@ class NotificationHelper(private val context: Context) {
     fun showDueNotification(
         prescription: Prescription,
         settings: DoseBellSettings,
-        silentRePin: Boolean = false
+        silentRePin: Boolean = false,
+        forceFreshAlert: Boolean = false
     ) {
         if (!hasNotificationPermission()) return
 
@@ -115,9 +117,9 @@ class NotificationHelper(private val context: Context) {
             if (isNotEmpty()) append(" · ")
             append(
                 if (settings.confirmationMode == ConfirmationMode.SLIDE_TO_CONFIRM) {
-                    "Tap to slide & confirm"
+                    "Confirm on watch or open to slide"
                 } else {
-                    "Stays pinned until confirmed"
+                    "Tap Taken or Snooze to clear"
                 }
             )
         }
@@ -141,26 +143,73 @@ class NotificationHelper(private val context: Context) {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val takenPendingIntent = actionBroadcastIntent(
+            prescriptionId = prescription.id,
+            action = ReminderReceiver.ACTION_TAKEN,
+            requestCode = (prescription.id.toInt() * 100) + 2
+        )
+        val snoozePendingIntent = actionBroadcastIntent(
+            prescriptionId = prescription.id,
+            action = ReminderReceiver.ACTION_SNOOZE,
+            requestCode = (prescription.id.toInt() * 100) + 3
+        )
+
+        val takenAction = NotificationCompat.Action.Builder(
+            R.drawable.ic_action_check,
+            "Taken",
+            takenPendingIntent
+        )
+            .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ)
+            .extend(
+                NotificationCompat.Action.WearableExtender()
+                    .setHintDisplayActionInline(true)
+                    .setHintLaunchesActivity(false)
+            )
+            .build()
+
+        val snoozeAction = NotificationCompat.Action.Builder(
+            R.drawable.ic_action_snooze,
+            "Snooze ${settings.snoozeMinutes}m",
+            snoozePendingIntent
+        )
+            .extend(
+                NotificationCompat.Action.WearableExtender()
+                    .setHintDisplayActionInline(true)
+                    .setHintLaunchesActivity(false)
+            )
+            .build()
+
         val channelId = if (silentRePin) CHANNEL_SILENT_REPIN else CHANNEL_DUE_ALERT
+
+        // Wear OS suppresses bridging for FLAG_ONGOING_EVENT notifications.
+        // When watch bridging is enabled, keep the bridged notification non-ongoing so Pixel Watch
+        // and other Wear OS watches always receive it, while deleteIntent still keeps it sticky on
+        // the phone against accidental swipes and "Clear All".
+        val useOngoingFlag = !settings.watchBridgingEnabled || silentRePin
+        val localOnly = !settings.watchBridgingEnabled || silentRePin
 
         val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_notification_bell)
+            .setColor(BRAND_TEAL)
             .setContentTitle(title)
             .setContentText(subtitle)
             .setStyle(NotificationCompat.BigTextStyle().bigText(subtitle))
+            .setWhen(prescription.dueSinceEpochMs ?: System.currentTimeMillis())
+            .setShowWhen(true)
             .setPriority(
                 if (silentRePin) NotificationCompat.PRIORITY_DEFAULT
                 else NotificationCompat.PRIORITY_HIGH
             )
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setOngoing(true)
+            .setOngoing(useOngoingFlag)
+            .setLocalOnly(localOnly)
             .setAutoCancel(false)
             .setOnlyAlertOnce(silentRePin)
             .setSilent(silentRePin)
             .setContentIntent(contentPendingIntent)
 
-        // Android 14+ anti-swipe safeguard: re-post silently if swiped away while unlocked.
+        // Anti-swipe / Clear-All recovery safeguard
         if (settings.antiSwipeRePin) {
             builder.setDeleteIntent(
                 actionBroadcastIntent(
@@ -171,42 +220,19 @@ class NotificationHelper(private val context: Context) {
             )
         }
 
-        // Actions depend on user's chosen confirmation mode
+        // Phone actions depend on confirmation style
         if (settings.confirmationMode == ConfirmationMode.FAST) {
-            builder.addAction(
-                0,
-                "Taken",
-                actionBroadcastIntent(
-                    prescriptionId = prescription.id,
-                    action = ReminderReceiver.ACTION_TAKEN,
-                    requestCode = (prescription.id.toInt() * 100) + 2
-                )
-            )
-            builder.addAction(
-                0,
-                "Snooze ${settings.snoozeMinutes}m",
-                actionBroadcastIntent(
-                    prescriptionId = prescription.id,
-                    action = ReminderReceiver.ACTION_SNOOZE,
-                    requestCode = (prescription.id.toInt() * 100) + 3
-                )
-            )
+            builder.addAction(takenAction)
+            builder.addAction(snoozeAction)
         } else {
-            // Slide-to-Confirm mode: open lock card to confirm, plus Snooze option
-            builder.addAction(
-                0,
+            val openConfirmAction = NotificationCompat.Action.Builder(
+                R.drawable.ic_action_check,
                 "Confirm",
                 contentPendingIntent
-            )
-            builder.addAction(
-                0,
-                "Snooze ${settings.snoozeMinutes}m",
-                actionBroadcastIntent(
-                    prescriptionId = prescription.id,
-                    action = ReminderReceiver.ACTION_SNOOZE,
-                    requestCode = (prescription.id.toInt() * 100) + 3
-                )
-            )
+            ).build()
+            builder.addAction(openConfirmAction)
+            builder.addAction(snoozeAction)
+
             if (!silentRePin) {
                 val canFullScreen = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                     val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -220,8 +246,23 @@ class NotificationHelper(private val context: Context) {
             }
         }
 
+        // Dedicated Wear OS WearableExtender: always surface direct wrist Taken & Snooze actions
+        // with icons on Pixel Watch / Wear OS, even when phone uses Slide-to-Confirm.
+        if (settings.watchBridgingEnabled && !silentRePin) {
+            val wearableExtender = NotificationCompat.WearableExtender()
+                .addAction(takenAction)
+                .addAction(snoozeAction)
+                .setDismissalId("dosebell_rx_${prescription.id}")
+            builder.extend(wearableExtender)
+        }
+
+        val notifId = dueNotificationId(prescription.id)
         try {
-            notificationManager.notify(dueNotificationId(prescription.id), builder.build())
+            if (forceFreshAlert && !silentRePin) {
+                // Canceling first ensures Wear OS triggers a fresh wrist vibration on nag/re-alerts.
+                notificationManager.cancel(notifId)
+            }
+            notificationManager.notify(notifId, builder.build())
         } catch (_: SecurityException) {
             // Permission revoked concurrently
         }
@@ -236,14 +277,28 @@ class NotificationHelper(private val context: Context) {
             requestCode = (prescription.id.toInt() * 100) + 4
         )
 
+        val undoAction = NotificationCompat.Action.Builder(
+            R.drawable.ic_action_undo,
+            "Undo",
+            undoIntent
+        )
+            .extend(
+                NotificationCompat.Action.WearableExtender()
+                    .setHintDisplayActionInline(true)
+                    .setHintLaunchesActivity(false)
+            )
+            .build()
+
         val notification = NotificationCompat.Builder(context, CHANNEL_UNDO)
             .setSmallIcon(R.drawable.ic_notification_bell)
+            .setColor(BRAND_TEAL)
             .setContentTitle("Confirmed: ${prescription.name}")
             .setContentText("Tap Undo if you tapped Taken by accident.")
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setAutoCancel(true)
+            .setLocalOnly(false)
             .setTimeoutAfter(8_000L)
-            .addAction(0, "Undo", undoIntent)
+            .addAction(undoAction)
             .build()
 
         try {

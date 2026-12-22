@@ -128,6 +128,13 @@ class DoseBellViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun setWatchBridgingEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setWatchBridgingEnabled(enabled)
+            repository.rescheduleAll()
+        }
+    }
+
     fun setNagIntervalMinutes(minutes: Int) {
         viewModelScope.launch {
             settingsRepository.setNagIntervalMinutes(minutes)

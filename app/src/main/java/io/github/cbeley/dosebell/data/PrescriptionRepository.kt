@@ -78,7 +78,12 @@ class PrescriptionRepository(
         dao.update(updated)
 
         notifications.cancelUndoNotification(rx.id)
-        notifications.showDueNotification(updated, settings, silentRePin = false)
+        notifications.showDueNotification(
+            updated,
+            settings,
+            silentRePin = false,
+            forceFreshAlert = true
+        )
 
         // Schedule next regular occurrence + periodic nag if enabled
         scheduler.scheduleNextOccurrence(updated, nowEpochMs = nowMs)
@@ -95,7 +100,12 @@ class PrescriptionRepository(
             nagCount = 0
         )
         dao.update(updated)
-        notifications.showDueNotification(updated, settings, silentRePin = false)
+        notifications.showDueNotification(
+            updated,
+            settings,
+            silentRePin = false,
+            forceFreshAlert = true
+        )
         scheduler.scheduleNag(updated.id, settings.nagIntervalMinutes)
     }
 
@@ -108,7 +118,12 @@ class PrescriptionRepository(
 
         val updated = rx.copy(nagCount = rx.nagCount + 1)
         dao.update(updated)
-        notifications.showDueNotification(updated, settings, silentRePin = false)
+        notifications.showDueNotification(
+            updated,
+            settings,
+            silentRePin = false,
+            forceFreshAlert = true
+        )
         scheduler.scheduleNag(updated.id, settings.nagIntervalMinutes)
     }
 
